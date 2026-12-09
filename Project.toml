@@ -38,7 +38,7 @@ Pardiso = "0.5.6,1"
 QDLDL = "0.4.1"
 SnoopPrecompile = "1"
 StaticArrays = "1"
-TimerOutputs = "0.5"
+TimerOutputs = "0.5, 1"
 julia = "1.10"
 
 [extras]
