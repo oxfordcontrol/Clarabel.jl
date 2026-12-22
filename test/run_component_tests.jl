@@ -5,6 +5,7 @@ using Random, Test
     #tests on cones
     include("./UnitTests/test_coneops_psdtrianglecone.jl")
     include("./UnitTests/test_coneops_secondordercone.jl")
+    include("./UnitTests/test_coneops_powcone.jl")
 
     #tests on constructors 
     include("./UnitTests/test_constructors.jl")
