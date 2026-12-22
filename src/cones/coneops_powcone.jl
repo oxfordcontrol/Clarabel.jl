@@ -440,11 +440,16 @@ function update_dual_grad_H(
 end
 
 
-# Newton-Raphson method:
-# solve a one-dimensional equation f(x) = 0
-# x(k+1) = x(k) - f(x(k))/f'(x(k))
-# When we initialize x0 such that 0 < x0 < x*, 
-# the Newton-Raphson method converges quadratically
+# Compute g3, the last element of the primal gradient, for s3 > 0.
+# With δ = ϕ/s3^2 - 1, the product u = s3*g3 is the root of
+#
+# f(u) = 2α*log(1 + 1/(α*(u+1))) + 2(1-α)*log(1 + 1/((1-α)*(u+1)))
+#         + log(1 + 1/(u*(u+2))) - log(1 + δ)
+#
+# which is decreasing and convex, so the Newton-Raphson method converges
+# monotonically from any starting point to the left of the root.  Since
+# α and 1-α are less than 1, f(u) > log(1 + 2/u) - log(1 + δ).  The right
+# hand side is zero at u = 2/δ, so this point is to the left of the root.
 
 function _newton_raphson_powcone(
     s3::T,
@@ -452,27 +457,24 @@ function _newton_raphson_powcone(
     α::T
 ) where {T}
 
-    # init point x0: f(x0) > 0
-    x0 = -one(T)/s3 + (2*s3 + sqrt(ϕ*ϕ/s3/s3 + 3*ϕ))/(ϕ - s3*s3)
+    # δ = ϕ/s3^2 - 1 > 0 in the interior of the cone
+    δ = (ϕ - s3*s3)/(s3*s3)
+    u = 2/δ
 
-    # additional shift due to the choice of dual barrier
-    t0 = - 2*α*logsafe(α) - 2*(1-α)*logsafe(1-α)   
+    for _ in 1:100
+        f0 = 2*α*log1p(1/(α*(u+1))) + 
+             2*(1-α)*log1p(1/((1-α)*(u+1))) + 
+             log1p(1/(u*(u+2))) - log1p(δ)
 
-    # function for f(x) = 0
-    function f0(x)
-        t1 = x*x; t2 = 2*x/s3;
-        2*α*logsafe(2*α*t1 + (1+α)*t2) + 
-             2*(1-α)*logsafe(2*(1-α)*t1 + (2-α)*t2) - 
-             logsafe(ϕ) - logsafe(t1+t2) - 
-             2*logsafe(t2) + t0
+        # first derivative, always negative
+        f1 = -2/(u+1)*(1/(u+1+1/α) + 1/(u+1+1/(1-α)) + 1/(u*(u+2)))
+
+        du = -f0/f1
+        u += du
+
+        # stop if this step was small, or not positive due to rounding
+        du > sqrt(eps(T))*u || break
     end
 
-    # first derivative
-    function f1(x)
-        t1 = x*x; t2 = x*2/s3;
-        2*α*α/(α*x + (1+α)/s3) + 2*(1-α)*(1-α)/((1-α)*x + 
-             (2-α)/s3) - 2*(x + 1/s3)/(t1 + t2)
-    end
-    
-     return _newton_raphson_onesided(x0,f0,f1)
+    return u/s3
 end
